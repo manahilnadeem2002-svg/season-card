@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Weather Card</title>
+    <style>
+        /* Base setup to look premium and centered */
+        body {
+            margin: 0;
+            padding: 0;
+            background: #121824;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* The Main Interactive Physical Card */
+        .weather-card {
+            position: relative;
+            width: 480px;
+            height: 340px;
+            background-color: #1e293b; /* Pure dark neutral slate before selection */
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            z-index: 1;
+        }
+
+        /* Dynamic Background Image Layer (Revealed instantly on click) */
+        .card-bg-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            z-index: -2;
+            pointer-events: none;
+        }
+
+        /* Realistic Weather GIF Animation Layer overlaying the image */
+        .card-weather-gif {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            mix-blend-mode: screen; /* Blends the animation naturally over the background picture */
+            transition: opacity 0.7s ease-in-out;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Soft dark gradient mask over the visual elements to keep text highly legible */
+        .card-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.3), rgba(0,0,0,0.75));
+            opacity: 0;
+            transition: opacity 0.6s ease;
+            z-index: 0;
+        }
+
+        /* Interface Content Wrapper */
+        .card-content {
+            z-index: 2;
+            text-align: center;
+            padding: 32px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        h2 {
+            color: #ffffff;
+            font-size: 22px;
+            margin-bottom: 24px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+        }
+
+        /* Initial Question Layout Grid */
+        .weather-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            max-width: 340px;
+            margin: 0 auto;
+        }
+
+        /* Choice Buttons */
+        .btn-weather {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #f1f5f9;
+            padding: 14px 16px;
+            border-radius: 14px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 500;
+            transition: all 0.25s ease;
+        }
+
+        .btn-weather:hover {
+            background: #ffffff;
+            color: #0f172a;
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px -5px rgba(255,255,255,0.15);
+        }
+
+        /* The State Revealed view (Hidden by default) */
+        .reveal-view {
+            display: none;
+        }
+
+        .weather-title {
+            font-size: 38px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin: 0 0 12px 0;
+            font-weight: 800;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .weather-desc {
+            color: #f1f5f9;
+            font-size: 15px;
+            line-height: 1.5;
+            margin-bottom: 28px;
+            text-shadow: 0 1px 5px rgba(0,0,0,0.6);
+        }
+
+        .btn-back {
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.25);
+            color: white;
+            padding: 10px 22px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-back:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: #ffffff;
+        }
+
+        /* Active styling classes applied during selection */
+        .card-active .card-bg-image,
+        .card-active .card-weather-gif,
+        .card-active .card-overlay {
+            opacity: 1;
+        }
+        
+        .card-active {
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="weather-card" id="weatherCard">
+        <!-- Background Assets Layers (Hidden safely out of sight initially) -->
+        <div class="card-bg-image" id="bgImage"></div>
+        <video class="card-weather-gif" id="bgGif" loop muted playsinline></video>
+        <div class="card-overlay"></div>
+
+        <div class="card-content">
+            <!-- STEP 1: BLANK QUESTION SELECTION STATE -->
+            <div id="questionView">
+                <h2>Which weather would you like to see?</h2>
+                <div class="weather-options">
+                    <button class="btn-weather" onclick="selectWeather('rain')">🌧️ Rain</button>
+                    <button class="btn-weather" onclick="selectWeather('snow')">❄️ Snow</button>
+                    <button class="btn-weather" onclick="selectWeather('storm')">⚡ Storm</button>
+                    <button class="btn-weather" onclick="selectWeather('sunny')">☀️ Sunny</button>
+                </div>
+            </div>
+
+            <!-- STEP 2: REVEALED BACKGROUND PICTURE + WEATHER STATE -->
+            <div id="revealView" class="reveal-view">
+                <h2 class="weather-title" id="displayTitle">Weather</h2>
+                <div class="weather-desc" id="displayDesc">Dynamic environment successfully loaded.</div>
+                <button class="btn-back" onclick="resetCard()">← Change Weather</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data maps containing high-res scenery photos pairing with overlay overlay looping environmental gifs
+        const weatherData = {
+            rain: {
+                title: " Rain",
+                desc: "Soothing raindrops dripping rhythmically down onto a quiet, dark forest canopy.",
+                imgUrl: "url('https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTvyYQX5Q8j1yQPEhWdL__Blc3EtO2KOH6wz9mk4AucocuiwM-LC_oj_sw7&s=10')",
+                gifUrl: "https://assets.mixkit.co/videos/preview/mixkit-raindrops-falling-on-green-leaves-1417-large.mp4"
+            },
+            snow: {
+                title: " Snow",
+                desc: "Crisp winter snow accumulating softly around an isolated, glowing timber cabin.",
+                imgUrl: "url('https://images.unsplash.com/photo-1485594050903-8e8ee7b071a8?auto=format&fit=crop&w=800&q=80')",
+                gifUrl: "https://assets.mixkit.co/videos/preview/mixkit-snow-falling-on-a-wooden-house-in-the-woods-42993-large.mp4"
+            },
+            storm: {
+                title: "Thunderstorm",
+                desc: "Dangerous lightning bolts cracking over electric clouds and modern city skylines.",
+                imgUrl: "url('https://cdn.britannica.com/62/158162-050-9FDE49B4/thunderstorm-and-lightning.jpg')",
+                gifUrl: "https://assets.mixkit.co/videos/preview/mixkit-lightning-flashes-in-a-dark-storm-cloud-42846-large.mp4"
+            },
+            sunny: {
+                title: "Sunny ",
+                desc: "Glistening warm sunshine rippling across deep ocean swells along a rocky coastline.",
+                imgUrl: "url('https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=800&q=80')",
+                gifUrl: "https://assets.mixkit.co/videos/preview/mixkit-waves-crashing-on-rocky-shore-under-sunlight-43033-large.mp4"
+            }
+        };
+
+        function selectWeather(type) {
+            const card = document.getElementById('weatherCard');
+            const bgImage = document.getElementById('bgImage');
+            const bgGif = document.getElementById('bgGif');
+            const questionView = document.getElementById('questionView');
+            const revealView = document.getElementById('revealView');
+            
+            const data = weatherData[type];
+
+            // 1. Assign descriptive info text
+            document.getElementById('displayTitle').innerText = data.title;
+            document.getElementById('displayDesc').innerText = data.desc;
+
+            // 2. Feed background image and asset paths
+            bgImage.style.backgroundImage = data.imgUrl;
+            bgGif.src = data.gifUrl;
+            bgGif.load();
+            bgGif.play();
+
+            // 3. Interchange UI views
+            questionView.style.display = 'none';
+            revealView.style.display = 'block';
+            
+            // 4. Fire css transition flag to slide opacity onto the layout cleanly
+            card.classList.add('card-active');
+        }
+
+        function resetCard() {
+            const card = document.getElementById('weatherCard');
+            const bgImage = document.getElementById('bgImage');
+            const bgGif = document.getElementById('bgGif');
+            const questionView = document.getElementById('questionView');
+            const revealView = document.getElementById('revealView');
+
+            // 1. Tear down operational animation engines and visual assets
+            card.classList.remove('card-active');
+            bgGif.pause();
+
+            // 2. Wait out fade animation before restoring original choice setup completely blank
+            setTimeout(() => {
+                bgImage.style.backgroundImage = 'none';
+                bgGif.src = "";
+                revealView.style.display = 'none';
+                questionView.style.display = 'block';
+            }, 500);
+        }
+    </script>
+</body>
+</html>
